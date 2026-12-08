@@ -1,7 +1,8 @@
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,7 +16,8 @@ class Settings(BaseSettings):
     open_meteo_marine_url: str = "https://marine-api.open-meteo.com/v1/marine"
     open_meteo_ensemble_url: str = "https://ensemble-api.open-meteo.com/v1/ensemble"
     # Comma-separated origins in .env, e.g. https://kaani.example.com,https://www.kaani.example.com
-    cors_origins: list[str] = [
+    # NoDecode: stop pydantic-settings from JSON-parsing before our CSV splitter.
+    cors_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     ]
