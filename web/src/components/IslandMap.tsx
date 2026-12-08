@@ -6,7 +6,7 @@ import {
   Marker,
   setWorkerUrl,
   type GeoJSONSource,
-  type Map,
+  type Map as MapLibreMapType,
   type StyleSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -48,7 +48,7 @@ const CHART_STYLE: StyleSpecification = {
 
 export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<Map | null>(null);
+  const mapRef = useRef<MapLibreMapType | null>(null);
   const maleMarkerRef = useRef<Marker | null>(null);
   const cycloneMarkerRef = useRef<Marker | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -627,7 +627,7 @@ function formatAtollLabel(atoll: string) {
   return atoll;
 }
 
-function syncAtolls(map: Map, atollPoints: ReturnType<typeof buildAtollAnchors>) {
+function syncAtolls(map: MapLibreMapType, atollPoints: ReturnType<typeof buildAtollAnchors>) {
   const source = map.getSource("atolls") as GeoJSONSource | undefined;
   if (!source) return;
   source.setData({
@@ -659,7 +659,7 @@ const CITY_PRIORITY: Array<{ match: RegExp; label: string; preferAtoll?: RegExp 
   { match: /^viligili$/i, label: "Viligili" },
 ];
 
-function syncCities(map: Map, points: MapPoint[]) {
+function syncCities(map: MapLibreMapType, points: MapPoint[]) {
   const source = map.getSource("cities") as GeoJSONSource | undefined;
   if (!source) return;
 
@@ -710,7 +710,7 @@ function syncCities(map: Map, points: MapPoint[]) {
 }
 
 function syncSelectedIsland(
-  map: Map,
+  map: MapLibreMapType,
   points: MapPoint[],
   selectedId: number | null,
 ) {
@@ -732,7 +732,7 @@ function syncSelectedIsland(
 }
 
 function syncStormOverlays(
-  map: Map,
+  map: MapLibreMapType,
   storm: ActiveStorm | null,
   activeTauH: number | null | undefined,
   cycloneMarkerRef: { current: Marker | null },
