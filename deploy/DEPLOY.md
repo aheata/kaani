@@ -1,5 +1,7 @@
 # Deploy Kaani — GitHub → DigitalOcean droplet
 
+Runs **as root** on one Ubuntu droplet (no separate app user).
+
 | App | Process | Port (local) | Public URL |
 | --- | --- | --- | --- |
 | Next.js web | `npm start` | `127.0.0.1:3000` | `https://your-domain/` |
@@ -18,9 +20,10 @@
 
 ---
 
-# 👉 Next steps (do these on the droplet)
+# 👉 Next steps (SSH as root)
 
-Replace `YOUR_DROPLET_IP` and `kaani.example.com` with your real values.
+Replace `YOUR_DROPLET_IP` and `kaani.example.com` with your real values.  
+All commands below are run as **root**.
 
 ## 1. Create a DigitalOcean droplet
 
@@ -41,7 +44,7 @@ You can skip DNS first and use the IP over HTTP.
 
 ---
 
-## 2. SSH in
+## 2. SSH in as root
 
 ```bash
 ssh root@YOUR_DROPLET_IP
@@ -76,22 +79,19 @@ python3 --version
 
 ---
 
-## 5. App user + clone from GitHub
+## 5. Clone from GitHub
 
 ```bash
-adduser --system --group --home /var/www/kaani kaani
-mkdir -p /var/www/kaani
-chown -R kaani:kaani /var/www/kaani
-
-sudo -u kaani -H git clone https://github.com/aheata/kaani.git /var/www/kaani
+mkdir -p /var/www
+git clone https://github.com/aheata/kaani.git /var/www/kaani
 ls /var/www/kaani
 # expect: api  web  deploy  README.md ...
 ```
 
-If the repo is **private**, use a [personal access token](https://github.com/settings/tokens) in the clone URL:
+If the repo is **private**, use a [personal access token](https://github.com/settings/tokens):
 
 ```bash
-sudo -u kaani -H git clone https://YOUR_GITHUB_TOKEN@github.com/aheata/kaani.git /var/www/kaani
+git clone https://YOUR_GITHUB_TOKEN@github.com/aheata/kaani.git /var/www/kaani
 ```
 
 ---
@@ -100,16 +100,18 @@ sudo -u kaani -H git clone https://YOUR_GITHUB_TOKEN@github.com/aheata/kaani.git
 
 ```bash
 cd /var/www/kaani/api
-sudo -u kaani -H python3 -m venv .venv
-sudo -u kaani -H .venv/bin/pip install --upgrade pip
-sudo -u kaani -H .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
 ```
 
-Create env (edit domain or use IP):
+Create env:
 
 ```bash
-sudo -u kaani -H nano /var/www/kaani/api/.env
+nano /var/www/kaani/api/.env
 ```
+
+With a domain:
 
 ```env
 CORS_ORIGINS=https://kaani.example.com,http://kaani.example.com
@@ -117,7 +119,7 @@ STORM_REFRESH_ENABLED=true
 STORM_REFRESH_INTERVAL_SEC=600
 ```
 
-IP-only test (no domain yet):
+IP-only (no domain yet):
 
 ```env
 CORS_ORIGINS=http://YOUR_DROPLET_IP
@@ -136,7 +138,7 @@ If `islands.json` is missing:
 
 ```bash
 cd /var/www/kaani
-sudo -u kaani -H /var/www/kaani/api/.venv/bin/python scripts/ingest_islands.py
+/var/www/kaani/api/.venv/bin/python scripts/ingest_islands.py
 ```
 
 Start API via systemd:
@@ -155,7 +157,7 @@ curl -s http://127.0.0.1:8000/health
 
 ```bash
 cd /var/www/kaani/web
-sudo -u kaani -H nano .env.production
+nano .env.production
 ```
 
 With a domain:
@@ -174,8 +176,8 @@ NEXT_PUBLIC_API_URL=http://YOUR_DROPLET_IP/api
 
 ```bash
 cd /var/www/kaani/web
-sudo -u kaani -H npm ci
-sudo -u kaani -H npm run build
+npm ci
+npm run build
 ```
 
 If build runs out of memory on a 1 GB droplet, add swap (section 11) and retry.
@@ -229,8 +231,8 @@ Also update web `.env.production` to `https://…/api`, rebuild, restart:
 
 ```bash
 cd /var/www/kaani/web
-sudo -u kaani -H nano .env.production
-sudo -u kaani -H npm run build
+nano .env.production
+npm run build
 systemctl restart kaani-web
 ```
 
@@ -247,19 +249,19 @@ git commit -m "Your change"
 git push
 ```
 
-**On droplet:**
+**On droplet (as root):**
 
 ```bash
 cd /var/www/kaani
-sudo -u kaani -H git pull
+git pull
 
 cd /var/www/kaani/api
-sudo -u kaani -H .venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.txt
 systemctl restart kaani-api
 
 cd /var/www/kaani/web
-sudo -u kaani -H npm ci
-sudo -u kaani -H npm run build
+npm ci
+npm run build
 systemctl restart kaani-web
 ```
 
@@ -307,7 +309,7 @@ NEXT_PUBLIC_UMAMI_WEBSITE_ID=your-website-id
 
 ```bash
 cd /var/www/kaani/web
-sudo -u kaani -H npm run build
+npm run build
 systemctl restart kaani-web
 ```
 
@@ -334,6 +336,6 @@ Browser
    │
    ▼
 Nginx :443
-   ├── /        → Next.js 127.0.0.1:3000
-   └── /api/    → FastAPI 127.0.0.1:8000
+   ├── /        → Next.js 127.0.0.1:3000  (root)
+   └── /api/    → FastAPI 127.0.0.1:8000  (root)
 ```
