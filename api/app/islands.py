@@ -93,8 +93,20 @@ def _island_rank(island: dict[str, Any]) -> tuple[int, int]:
     return _search_rank(island, _fold(island.get("name")))[:2]
 
 
+def _split_name_atoll(q: str) -> tuple[str, str | None]:
+    """Parse 'Dhidhdhoo, Haa Alifu' / 'Dhidhdhoo|Haa Alifu' into (name, atoll?)."""
+    raw = (q or "").strip()
+    for sep in ("|", ",", "·", " - "):
+        if sep in raw:
+            left, right = raw.split(sep, 1)
+            name, atoll = left.strip(), right.strip()
+            if name and atoll:
+                return name, atoll
+    return raw, None
+
+
 def resolve_island(q: str) -> dict[str, Any]:
-    """Resolve /?island=Isdhoo style queries to a single island."""
+    """Resolve /?island=625 or /?island=Dhidhdhoo,+Haa+Alifu to a single island."""
     needle_raw = (q or "").strip()
     if not needle_raw:
         raise HTTPException(status_code=400, detail="Island query required")
@@ -102,21 +114,32 @@ def resolve_island(q: str) -> dict[str, Any]:
     if needle_raw.isdigit():
         return get_island(int(needle_raw))
 
+    name_raw, atoll_raw = _split_name_atoll(needle_raw)
     islands = load_islands()["islands"]
-    needle = _fold(needle_raw)
+    needle = _fold(name_raw)
+    atoll_needle = _fold(atoll_raw) if atoll_raw else None
 
-    exact = [i for i in islands if _fold(i.get("name")) == needle]
+    def _atoll_ok(island: dict[str, Any]) -> bool:
+        if not atoll_needle:
+            return True
+        atoll = _fold(island.get("atoll"))
+        return atoll_needle == atoll or atoll_needle in atoll or atoll in atoll_needle
+
+    exact = [i for i in islands if _fold(i.get("name")) == needle and _atoll_ok(i)]
     if exact:
         return sorted(exact, key=lambda i: _search_rank(i, needle))[0]
 
-    starts = [i for i in islands if _fold(i.get("name")).startswith(needle)]
+    starts = [
+        i for i in islands if _fold(i.get("name")).startswith(needle) and _atoll_ok(i)
+    ]
     if starts:
         return sorted(starts, key=lambda i: _search_rank(i, needle))[0]
 
     contains = [
         i
         for i in islands
-        if needle in _fold(i.get("name")) or needle in _fold(i.get("atoll"))
+        if _atoll_ok(i)
+        and (needle in _fold(i.get("name")) or needle in _fold(i.get("atoll")))
     ]
     if contains:
         return sorted(contains, key=lambda i: _search_rank(i, needle))[0]

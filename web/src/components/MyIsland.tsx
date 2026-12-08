@@ -6,6 +6,7 @@ import { IslandSearch } from "@/components/IslandSearch";
 import { fetchMyIslandSummary, resolveIsland, type MyIslandSummary } from "@/lib/api";
 import {
   clearSavedIsland,
+  foldIslandKey,
   islandSharePath,
   readSavedIsland,
   saveIsland,
@@ -42,7 +43,7 @@ export function MyIsland({ onOpenDetail }: Props) {
   }, []);
 
   const adoptIsland = useCallback(
-    async (island: Island | SavedIsland, opts?: { fromUrl?: boolean }) => {
+    async (island: Island | SavedIsland) => {
       const savedIsland: SavedIsland = {
         id: island.id,
         name: island.name,
@@ -52,13 +53,9 @@ export function MyIsland({ onOpenDetail }: Props) {
         lon: island.lon,
       };
       saveIsland(savedIsland);
-      writeIslandQuery(savedIsland.name);
+      writeIslandQuery(savedIsland);
       setSaved(savedIsland);
       setPicking(false);
-      if (!opts?.fromUrl) {
-        // Keep URL shareable after manual pick.
-        writeIslandQuery(savedIsland.name);
-      }
       await loadSummary(savedIsland);
     },
     [loadSummary],
@@ -68,18 +65,32 @@ export function MyIsland({ onOpenDetail }: Props) {
     let cancelled = false;
     (async () => {
       const fromUrl = new URLSearchParams(window.location.search).get("island")?.trim();
+      const local = readSavedIsland();
       try {
         if (fromUrl) {
+          // Ambiguous legacy links used name only (e.g. ?island=Dhidhdhoo).
+          // Prefer the user's saved island when the name matches.
+          const urlIsId = /^\d+$/.test(fromUrl);
+          if (
+            !urlIsId &&
+            local &&
+            foldIslandKey(local.name) === foldIslandKey(fromUrl.split(/[|,·]/)[0] || fromUrl)
+          ) {
+            if (cancelled) return;
+            writeIslandQuery(local);
+            setSaved(local);
+            await loadSummary(local);
+            return;
+          }
           const island = await resolveIsland(fromUrl);
           if (cancelled) return;
-          await adoptIsland(island, { fromUrl: true });
+          await adoptIsland(island);
           return;
         }
-        const local = readSavedIsland();
         if (local) {
           if (cancelled) return;
           setSaved(local);
-          writeIslandQuery(local.name);
+          writeIslandQuery(local);
           await loadSummary(local);
           return;
         }
@@ -89,9 +100,9 @@ export function MyIsland({ onOpenDetail }: Props) {
         }
       } catch (err) {
         if (cancelled) return;
-        const local = readSavedIsland();
         if (local) {
           setSaved(local);
+          writeIslandQuery(local);
           setError(
             err instanceof Error
               ? err.message
@@ -120,7 +131,7 @@ export function MyIsland({ onOpenDetail }: Props) {
 
   const onShare = async () => {
     if (!saved) return;
-    const url = `${window.location.origin}${islandSharePath(saved.name)}`;
+    const url = `${window.location.origin}${islandSharePath(saved)}`;
     try {
       if (navigator.share) {
         await navigator.share({

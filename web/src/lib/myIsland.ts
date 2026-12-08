@@ -27,8 +27,9 @@ export function clearSavedIsland() {
   window.localStorage.removeItem(STORAGE_KEY);
 }
 
-export function islandSharePath(name: string) {
-  return `/?island=${encodeURIComponent(name)}`;
+/** Share/query key: prefer stable numeric id (names collide across atolls). */
+export function islandSharePath(island: Pick<SavedIsland, "id" | "name" | "atoll">) {
+  return `/?island=${encodeURIComponent(String(island.id))}`;
 }
 
 export function islandQueryFromLocation(): string | null {
@@ -37,9 +38,19 @@ export function islandQueryFromLocation(): string | null {
   return value?.trim() ? value.trim() : null;
 }
 
-export function writeIslandQuery(name: string) {
+export function writeIslandQuery(island: Pick<SavedIsland, "id">) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  url.searchParams.set("island", name);
+  url.searchParams.set("island", String(island.id));
   window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+export function foldIslandKey(text: string | null | undefined) {
+  return (text || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[-_']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 }
