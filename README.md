@@ -24,9 +24,9 @@ This is a planning/product prototype based on the technical blueprint — **not 
 | Island data | OneMap Maldives (local JSON cache) |
 | Forecasts | Open-Meteo Weather + Marine APIs |
 
-## Deploy on DigitalOcean
+## Deploy (GitHub → DigitalOcean)
 
-Step-by-step droplet guide (Nginx + systemd + HTTPS + optional Umami):
+Full guide from **GitHub push** through droplet (Nginx + systemd + HTTPS + Umami):
 
 → [`deploy/DEPLOY.md`](deploy/DEPLOY.md)
 
