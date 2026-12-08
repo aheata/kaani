@@ -1,12 +1,8 @@
-# Run on the DigitalOcean droplet (same box as Kaani is fine).
-# Usage:
-#   cd deploy
+# Umami visitor stats on the same droplet as Kaani.
+# Served at https://kaani.devs.surf/stats (see nginx /stats location).
+#
+#   cd /var/www/kaani/deploy
 #   docker compose -f umami.docker-compose.yml up -d
-# Then open http://DROPLET_IP:3001 → create account → add website → copy Website ID
-# Point Nginx: stats.yourdomain.com → http://127.0.0.1:3001
-# Set on the Next.js app:
-#   NEXT_PUBLIC_UMAMI_SCRIPT_URL=https://stats.yourdomain.com/script.js
-#   NEXT_PUBLIC_UMAMI_WEBSITE_ID=<id from Umami>
 
 services:
   umami:
@@ -14,21 +10,37 @@ services:
     ports:
       - "127.0.0.1:3001:3000"
     environment:
-      DATABASE_URL: postgresql://umami:umami@db:5432/umami
-      APP_SECRET: change-me-to-a-long-random-string
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:-umami_kaani_pw}@db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:-replace-with-long-random-secret}
+      BASE_PATH: /stats
+      TRACKER_SCRIPT_NAME: script
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     restart: unless-stopped
+    mem_limit: 384m
 
   db:
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: umami
       POSTGRES_USER: umami
-      POSTGRES_PASSWORD: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:-umami_kaani_pw}
     volumes:
       - umami-db:/var/lib/postgresql/data
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=50
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
+    mem_limit: 256m
 
 volumes:
   umami-db:
