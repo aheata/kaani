@@ -1,99 +1,55 @@
 # Deploy Kaani — GitHub → DigitalOcean droplet
 
-End-to-end: push the project to GitHub, then run both apps on one Ubuntu droplet.
-
 | App | Process | Port (local) | Public URL |
 | --- | --- | --- | --- |
 | Next.js web | `npm start` | `127.0.0.1:3000` | `https://your-domain/` |
 | FastAPI | `uvicorn` | `127.0.0.1:8000` | `https://your-domain/api/` |
 
-Nginx terminates HTTPS and reverse-proxies both.
+**Repo (done):** https://github.com/aheata/kaani.git  
+**Local push (done):** `main` is on GitHub.
 
 ---
 
-# Part A — Put the code on GitHub
+# ✅ Done already
 
-Do this on your **Windows PC** in PowerShell, from the project folder (`D:\cursor\Kaani`).
-
-## A1. Create a GitHub account / repo (browser)
-
-1. Sign in at [https://github.com](https://github.com)
-2. Click **New repository**
-3. Name it `Kaani` (or any name)
-4. Leave it **empty** — no README, no `.gitignore`, no license
-5. Choose **Public** or **Private**
-6. Click **Create repository**
-7. Copy the repo URL, e.g. `https://github.com/YOUR_USER/Kaani.git`
-
-## A2. Init git locally (if you haven’t already)
-
-```powershell
-cd D:\cursor\Kaani
-
-git init
-git add .
-git status
-```
-
-Confirm **no** secrets are staged (`.env`, `.env.local`, `.venv`, `node_modules` should **not** appear).
-
-```powershell
-git commit -m "Initial commit: Kaani storm platform"
-git branch -M main
-```
-
-## A3. Connect remote and push
-
-Replace `YOUR_USER` with your GitHub username:
-
-```powershell
-git remote add origin https://github.com/YOUR_USER/Kaani.git
-git push -u origin main
-```
-
-GitHub will ask you to sign in (browser or personal access token). After this succeeds, open the repo URL in a browser and confirm files are there (`api/`, `web/`, `deploy/`).
-
-### Later updates (from your PC)
-
-```powershell
-cd D:\cursor\Kaani
-git add .
-git commit -m "Describe your change"
-git push
-```
+- [x] Git init + commits on PC
+- [x] GitHub repo created: `aheata/kaani`
+- [x] `git push -u origin main`
 
 ---
 
-# Part B — Create the droplet
+# 👉 Next steps (do these on the droplet)
+
+Replace `YOUR_DROPLET_IP` and `kaani.example.com` with your real values.
+
+## 1. Create a DigitalOcean droplet
 
 1. DigitalOcean → **Create** → **Droplets**
 2. Image: **Ubuntu 24.04** (or 22.04)
-3. Size: **2 GB RAM** recommended (1 GB works with swap)
-4. Region: closest to Maldives / your users (e.g. Singapore)
+3. Size: **2 GB RAM** recommended (1 GB needs swap)
+4. Region: e.g. **Singapore**
 5. Auth: SSH key (preferred) or password
-6. Create droplet → copy the **public IP**
+6. Create → copy the **public IP**
 
-### DNS (recommended)
-
-At Cloudflare / your registrar:
+Optional DNS (for HTTPS later):
 
 ```text
 A     kaani.example.com     →  YOUR_DROPLET_IP
 ```
 
-You can also use the raw IP first (HTTP only), then add a domain later for HTTPS.
+You can skip DNS first and use the IP over HTTP.
 
 ---
 
-# Part C — Server setup
-
-SSH in:
+## 2. SSH in
 
 ```bash
 ssh root@YOUR_DROPLET_IP
 ```
 
-## C1. Firewall + base packages
+---
+
+## 3. Firewall + packages
 
 ```bash
 apt update && apt upgrade -y
@@ -106,7 +62,9 @@ ufw enable
 ufw status
 ```
 
-## C2. Node.js 22 + Python
+---
+
+## 4. Node.js 22 + Python
 
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
@@ -116,40 +74,29 @@ node -v
 python3 --version
 ```
 
-## C3. App user + folder
+---
+
+## 5. App user + clone from GitHub
 
 ```bash
 adduser --system --group --home /var/www/kaani kaani
 mkdir -p /var/www/kaani
 chown -R kaani:kaani /var/www/kaani
+
+sudo -u kaani -H git clone https://github.com/aheata/kaani.git /var/www/kaani
+ls /var/www/kaani
+# expect: api  web  deploy  README.md ...
 ```
 
-## C4. Clone from GitHub
-
-**Public repo:**
+If the repo is **private**, use a [personal access token](https://github.com/settings/tokens) in the clone URL:
 
 ```bash
-sudo -u kaani -H git clone https://github.com/YOUR_USER/Kaani.git /var/www/kaani
-```
-
-**Private repo** — use a [fine-grained PAT](https://github.com/settings/tokens) or deploy key:
-
-```bash
-sudo -u kaani -H git clone https://YOUR_GITHUB_TOKEN@github.com/YOUR_USER/Kaani.git /var/www/kaani
-```
-
-Confirm layout:
-
-```text
-/var/www/kaani/
-  api/
-  web/
-  deploy/
+sudo -u kaani -H git clone https://YOUR_GITHUB_TOKEN@github.com/aheata/kaani.git /var/www/kaani
 ```
 
 ---
 
-# Part D — API (FastAPI)
+## 6. API (FastAPI)
 
 ```bash
 cd /var/www/kaani/api
@@ -158,7 +105,7 @@ sudo -u kaani -H .venv/bin/pip install --upgrade pip
 sudo -u kaani -H .venv/bin/pip install -r requirements.txt
 ```
 
-Create env:
+Create env (edit domain or use IP):
 
 ```bash
 sudo -u kaani -H nano /var/www/kaani/api/.env
@@ -170,9 +117,15 @@ STORM_REFRESH_ENABLED=true
 STORM_REFRESH_INTERVAL_SEC=600
 ```
 
-(Use your real domain, or temporarily `http://YOUR_DROPLET_IP`.)
+IP-only test (no domain yet):
 
-Check data files:
+```env
+CORS_ORIGINS=http://YOUR_DROPLET_IP
+STORM_REFRESH_ENABLED=true
+STORM_REFRESH_INTERVAL_SEC=600
+```
+
+Check data:
 
 ```bash
 ls -la /var/www/kaani/api/data/islands.json
@@ -186,7 +139,7 @@ cd /var/www/kaani
 sudo -u kaani -H /var/www/kaani/api/.venv/bin/python scripts/ingest_islands.py
 ```
 
-Install systemd service:
+Start API via systemd:
 
 ```bash
 cp /var/www/kaani/deploy/kaani-api.service /etc/systemd/system/
@@ -198,15 +151,23 @@ curl -s http://127.0.0.1:8000/health
 
 ---
 
-# Part E — Web (Next.js)
+## 7. Web (Next.js)
 
 ```bash
 cd /var/www/kaani/web
 sudo -u kaani -H nano .env.production
 ```
 
+With a domain:
+
 ```env
 NEXT_PUBLIC_API_URL=https://kaani.example.com/api
+```
+
+IP-only (HTTP):
+
+```env
+NEXT_PUBLIC_API_URL=http://YOUR_DROPLET_IP/api
 ```
 
 > `NEXT_PUBLIC_*` is baked in at **build** time — set this *before* `npm run build`.
@@ -217,7 +178,7 @@ sudo -u kaani -H npm ci
 sudo -u kaani -H npm run build
 ```
 
-If the build dies on a 1 GB droplet, add swap (section H) then retry.
+If build runs out of memory on a 1 GB droplet, add swap (section 11) and retry.
 
 ```bash
 cp /var/www/kaani/deploy/kaani-web.service /etc/systemd/system/
@@ -228,12 +189,12 @@ systemctl status kaani-web
 
 ---
 
-# Part F — Nginx
+## 8. Nginx
 
 ```bash
 cp /var/www/kaani/deploy/nginx-kaani.conf /etc/nginx/sites-available/kaani
 nano /etc/nginx/sites-available/kaani
-# Replace every kaani.example.com with your domain (or IP for HTTP-only)
+# Change every kaani.example.com → your domain OR droplet IP
 ```
 
 ```bash
@@ -243,82 +204,50 @@ nginx -t
 systemctl reload nginx
 ```
 
-Open `http://YOUR_DOMAIN` (or `http://YOUR_DROPLET_IP`).
+Open in a browser:
+
+- `http://YOUR_DROPLET_IP` or  
+- `http://kaani.example.com`
 
 ---
 
-# Part G — HTTPS (Let’s Encrypt)
-
-Needs a real domain pointing at the droplet.
+## 9. HTTPS (Let’s Encrypt) — needs a domain
 
 ```bash
 apt install -y certbot python3-certbot-nginx
 certbot --nginx -d kaani.example.com
 ```
 
-```bash
-systemctl status certbot.timer
-```
-
-Confirm `api/.env` `CORS_ORIGINS` includes `https://kaani.example.com`, then:
+Then set CORS to HTTPS and restart API:
 
 ```bash
+# api/.env → CORS_ORIGINS=https://kaani.example.com
 systemctl restart kaani-api
 ```
 
----
-
-# Part H — Optional extras
-
-## Swap (1 GB droplets / OOM during build)
-
-```bash
-fallocate -l 2G /swapfile
-chmod 600 /swapfile
-mkswap /swapfile
-swapon /swapfile
-echo '/swapfile none swap sw 0 0' >> /etc/fstab
-```
-
-## Umami visitor stats
-
-```bash
-apt install -y docker.io docker-compose-v2
-systemctl enable --now docker
-
-cd /var/www/kaani/deploy
-# Edit APP_SECRET + DB password in umami.docker-compose.yml
-docker compose -f umami.docker-compose.yml up -d
-```
-
-1. Open Umami UI → create admin → add website → copy **Website ID**
-2. Rebuild web with:
-
-```env
-NEXT_PUBLIC_API_URL=https://kaani.example.com/api
-NEXT_PUBLIC_UMAMI_SCRIPT_URL=https://stats.kaani.example.com/script.js
-NEXT_PUBLIC_UMAMI_WEBSITE_ID=your-website-id
-```
+Also update web `.env.production` to `https://…/api`, rebuild, restart:
 
 ```bash
 cd /var/www/kaani/web
+sudo -u kaani -H nano .env.production
 sudo -u kaani -H npm run build
 systemctl restart kaani-web
 ```
 
 ---
 
-# Part I — Updating after you push to GitHub
+## 10. Later updates (after you change code on PC)
 
-On your PC:
+**On PC:**
 
 ```powershell
+cd D:\cursor\Kaani
 git add .
 git commit -m "Your change"
 git push
 ```
 
-On the droplet:
+**On droplet:**
 
 ```bash
 cd /var/www/kaani
@@ -344,17 +273,56 @@ tail -f /var/log/nginx/error.log
 
 ---
 
+## 11. Optional: swap (1 GB droplet / OOM on build)
+
+```bash
+fallocate -l 2G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+```
+
+---
+
+## 12. Optional: Umami visitor stats
+
+```bash
+apt install -y docker.io docker-compose-v2
+systemctl enable --now docker
+
+cd /var/www/kaani/deploy
+# Edit APP_SECRET + DB password in umami.docker-compose.yml
+docker compose -f umami.docker-compose.yml up -d
+```
+
+1. Open Umami UI → create admin → add website → copy **Website ID**
+2. Put in web `.env.production`:
+
+```env
+NEXT_PUBLIC_API_URL=https://kaani.example.com/api
+NEXT_PUBLIC_UMAMI_SCRIPT_URL=https://stats.kaani.example.com/script.js
+NEXT_PUBLIC_UMAMI_WEBSITE_ID=your-website-id
+```
+
+```bash
+cd /var/www/kaani/web
+sudo -u kaani -H npm run build
+systemctl restart kaani-web
+```
+
+---
+
 # Troubleshooting
 
 | Problem | Check |
 | --- | --- |
-| `git push` auth fails | Use GitHub login / PAT with `repo` scope |
-| Droplet `git clone` 404 | Wrong URL, or private repo needs token/deploy key |
-| Blank / API errors in browser | `NEXT_PUBLIC_API_URL` wrong → fix `.env.production` → rebuild |
-| CORS errors | `CORS_ORIGINS` must match exact origin (`https://…`) |
+| Droplet `git clone` 404 | Wrong URL, or private repo needs token |
+| Blank / API errors in browser | `NEXT_PUBLIC_API_URL` wrong → fix + rebuild |
+| CORS errors | `CORS_ORIGINS` must match exact origin |
 | 502 Bad Gateway | `systemctl status kaani-api kaani-web` |
-| Map / islands empty | `api/data/islands.json` missing → run ingest |
-| Storm not updating | `curl 127.0.0.1:8000/health` → `refresh` / `auto_refresh` |
+| Map / islands empty | `api/data/islands.json` → run ingest |
+| Storm not updating | `curl 127.0.0.1:8000/health` |
 | OOM on `npm run build` | 2 GB droplet or add swap |
 
 ---
@@ -365,7 +333,7 @@ tail -f /var/log/nginx/error.log
 Browser
    │
    ▼
-Nginx :443  (kaani.example.com)
+Nginx :443
    ├── /        → Next.js 127.0.0.1:3000
    └── /api/    → FastAPI 127.0.0.1:8000
 ```
