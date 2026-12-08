@@ -227,81 +227,52 @@ export function StormApp() {
 
   return (
     <div className="min-h-screen bg-[color:var(--bg)] text-[color:var(--ink)]">
-      <div className="pointer-events-none fixed inset-0 storm-wash" />
+      <div className="pointer-events-none fixed inset-0 z-[1] storm-wash" />
 
-      <header className="sticky top-0 z-40 border-b border-white/8 bg-[color:var(--bg)]/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="font-[family-name:var(--font-display)] text-base tracking-tight sm:text-lg">
-              kaani
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[color:var(--bg)]/95 pt-[env(safe-area-inset-top)] shadow-[0_8px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-3 py-3 sm:gap-4 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <span
+              aria-hidden
+              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[color:var(--accent-soft)] ring-1 ring-[color:var(--accent)]/40 sm:h-10 sm:w-10"
+            >
+              <span className="absolute inset-1 rounded-lg border border-[color:var(--accent)]/25" />
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[color:var(--accent)] shadow-[0_0_12px_rgba(255,106,26,0.8)]" />
             </span>
-            <span className="hidden text-sm text-[color:var(--muted)] lg:inline">
-              storm intelligence
-            </span>
+            <div className="min-w-0 leading-none">
+              <p className="font-[family-name:var(--font-display)] text-[1.55rem] font-semibold tracking-[-0.03em] text-[color:var(--ink)] sm:text-[1.85rem]">
+                Kaani
+              </p>
+              <p className="mt-1 hidden text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted)] sm:block">
+                Storm intelligence
+              </p>
+            </div>
           </div>
 
           <HeaderCountdown storm={loadingStorm ? null : storm} />
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-5xl px-3 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="relative z-10 mx-auto max-w-5xl px-3 pb-16 pt-[calc(4.75rem+env(safe-area-inset-top))] sm:px-6 sm:pt-[calc(5.5rem+env(safe-area-inset-top))]">
         {storm?.official_warning ? (
-          <div className="mb-6 space-y-3 sm:mb-8">
+          <div className="mb-5 sm:mb-6">
             <AlertBanner warning={storm.official_warning} crossing={storm.crossing_window} />
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-xs text-[color:var(--muted)] sm:text-sm">
-              <p>
-                {storm.category} · {Math.round(storm.male_context.distance_now_km)} km from Malé
-                {storm.male_context.distance_source === "mms_advisory" ? " · Met Office" : ""}
-              </p>
-              {dataUpdatedAt ? (
-                <p>
-                  Auto-updated{" "}
-                  <span className="text-[color:var(--ink)]">
-                    {new Intl.DateTimeFormat("en-GB", {
-                      timeZone: "Indian/Maldives",
-                      day: "numeric",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hour12: false,
-                    }).format(new Date(dataUpdatedAt))}{" "}
-                    MVT
-                  </span>
-                  {storm.jtwc_warning_nr != null ? ` · JTWC WRN ${storm.jtwc_warning_nr}` : ""}
-                </p>
-              ) : null}
-              {storm.motion ? (
-                <p>
-                  Moving{" "}
-                  <span className="text-[color:var(--ink)]">
-                    {Math.round(storm.motion.speed_kmh)} km/h
-                    {storm.motion.direction_label ? ` ${storm.motion.direction_label}` : ""}
-                  </span>
-                  {storm.motion.change_kmh == null ? null : (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <span
-                        className={
-                          storm.motion.change_kmh > 0.4
-                            ? "text-[color:var(--accent)]"
-                            : storm.motion.change_kmh < -0.4
-                              ? "text-teal-300"
-                              : "text-[color:var(--ink)]"
-                        }
-                      >
-                        {storm.motion.change_kmh > 0.4
-                          ? `+${Math.round(storm.motion.change_kmh)} km/h`
-                          : storm.motion.change_kmh < -0.4
-                            ? `${Math.round(storm.motion.change_kmh)} km/h`
-                            : "steady"}
-                      </span>{" "}
-                      vs last {Math.round(storm.motion.lookback_h)}h
-                    </>
-                  )}
-                </p>
-              ) : null}
-            </div>
+            <p className="mt-2 px-0.5 text-[11px] text-[color:var(--muted)] sm:text-xs">
+              {storm.category} · {Math.round(storm.male_context.distance_now_km)} km from Malé
+              {storm.motion
+                ? ` · ${Math.round(storm.motion.speed_kmh)} km/h${
+                    storm.motion.direction_label ? ` ${storm.motion.direction_label}` : ""
+                  }`
+                : ""}
+              {dataUpdatedAt
+                ? ` · ${new Intl.DateTimeFormat("en-GB", {
+                    timeZone: "Indian/Maldives",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false,
+                  }).format(new Date(dataUpdatedAt))} MVT`
+                : ""}
+            </p>
           </div>
         ) : null}
 

@@ -132,69 +132,9 @@ export function HotspotIslands({
         </div>
       ) : (
         <div className="mt-6 flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
-          <aside
-            className="relative z-[1] order-1 flex w-full flex-col rounded-3xl border border-white/10 bg-white/[0.03] lg:order-2 lg:w-[260px]"
-            style={isDesktop && panelHeight ? { height: panelHeight } : undefined}
-          >
-            <div
-              ref={sideHeaderRef}
-              className="relative z-[2] shrink-0 space-y-2 border-b border-white/8 px-3 py-2.5"
-            >
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--accent)]">
-                  Check an island
-                </p>
-                <p className="mt-0.5 text-[11px] text-[color:var(--muted)]">
-                  {listItems.length} ranked · scroll
-                </p>
-              </div>
-              <IslandSearch compact placeholder="Search island…" onSelect={onSearchSelect} />
-            </div>
-            <div
-              className="min-h-0 overflow-y-auto overscroll-contain rounded-b-3xl px-1 py-1 [scrollbar-width:thin] max-h-[min(50vh,22rem)] lg:max-h-none"
-              style={
-                isDesktop && panelHeight
-                  ? { height: Math.max(120, panelHeight - sideHeaderHeight), maxHeight: "none" }
-                  : undefined
-              }
-            >
-              {listItems.map((item, index) => {
-                const selected = selectedId === item.island.id;
-                return (
-                  <button
-                    key={item.island.id}
-                    type="button"
-                    onClick={() => onSelect(item.island.id)}
-                    onMouseEnter={() => onPrefetch?.(item.island.id)}
-                    onFocus={() => onPrefetch?.(item.island.id)}
-                    className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left transition active:scale-[0.99] ${
-                      selected ? "bg-[color:var(--accent-soft)]" : "hover:bg-white/[0.04]"
-                    }`}
-                  >
-                    <span className="w-4 shrink-0 text-[10px] tabular-nums text-[color:var(--muted)]">
-                      {index + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] leading-tight text-[color:var(--ink)]">
-                        {item.island.name}
-                      </span>
-                      <span className="block truncate text-[10px] text-[color:var(--muted)]">
-                        {item.island.atoll || "—"}
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-[family-name:var(--font-display)] text-base leading-none text-[color:var(--accent)]">
-                      {item.major_percent == null ? "—" : Math.round(item.major_percent)}
-                      <span className="text-[10px] opacity-80">%</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-
           <div
             ref={cardsRef}
-            className="order-2 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4 lg:order-1"
+            className="order-1 grid grid-cols-2 gap-2.5 sm:gap-3 lg:order-1 xl:grid-cols-4"
           >
             {cards.map((item, index) => {
               const selected = selectedId === item.island.id;
@@ -262,6 +202,66 @@ export function HotspotIslands({
               );
             })}
           </div>
+
+          <aside
+            className="relative z-[1] order-2 flex w-full flex-col rounded-3xl border border-white/10 bg-white/[0.03] lg:order-2 lg:w-[260px]"
+            style={isDesktop && panelHeight ? { height: panelHeight } : undefined}
+          >
+            <div
+              ref={sideHeaderRef}
+              className="relative z-[2] shrink-0 space-y-2 border-b border-white/8 px-3 py-2.5"
+            >
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--accent)]">
+                  Check an island
+                </p>
+                <p className="mt-0.5 text-[11px] text-[color:var(--muted)]">
+                  {listItems.length} ranked · scroll
+                </p>
+              </div>
+              <IslandSearch compact placeholder="Search island…" onSelect={onSearchSelect} />
+            </div>
+            <div
+              className="min-h-0 overflow-y-auto overscroll-contain rounded-b-3xl px-1 py-1 [scrollbar-width:thin] max-h-[min(50vh,22rem)] lg:max-h-none"
+              style={
+                isDesktop && panelHeight
+                  ? { height: Math.max(120, panelHeight - sideHeaderHeight), maxHeight: "none" }
+                  : undefined
+              }
+            >
+              {listItems.map((item, index) => {
+                const selected = selectedId === item.island.id;
+                return (
+                  <button
+                    key={item.island.id}
+                    type="button"
+                    onClick={() => onSelect(item.island.id)}
+                    onMouseEnter={() => onPrefetch?.(item.island.id)}
+                    onFocus={() => onPrefetch?.(item.island.id)}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left transition active:scale-[0.99] ${
+                      selected ? "bg-[color:var(--accent-soft)]" : "hover:bg-white/[0.04]"
+                    }`}
+                  >
+                    <span className="w-4 shrink-0 text-[10px] tabular-nums text-[color:var(--muted)]">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] leading-tight text-[color:var(--ink)]">
+                        {item.island.name}
+                      </span>
+                      <span className="block truncate text-[10px] text-[color:var(--muted)]">
+                        {item.island.atoll || "—"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-[family-name:var(--font-display)] text-base leading-none text-[color:var(--accent)]">
+                      {item.major_percent == null ? "—" : Math.round(item.major_percent)}
+                      <span className="text-[10px] opacity-80">%</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
         </div>
       )}
     </section>
