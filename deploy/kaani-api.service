@@ -1,0 +1,16 @@
+[Unit]
+Description=Kaani FastAPI (storm intelligence)
+After=network.target
+
+[Service]
+Type=simple
+User=kaani
+Group=kaani
+WorkingDirectory=/var/www/kaani/api
+EnvironmentFile=/var/www/kaani/api/.env
+ExecStart=/var/www/kaani/api/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

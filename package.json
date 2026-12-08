@@ -1,0 +1,10 @@
+{
+  "name": "kaani-maldives-storm-intelligence",
+  "private": true,
+  "scripts": {
+    "ingest:islands": "python scripts/ingest_islands.py",
+    "dev:api": "python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --app-dir api",
+    "dev:web": "npm --prefix web run dev",
+    "postinstall:web": "node -e \"const fs=require('fs');const path=require('path');const src=path.join('web','node_modules','maplibre-gl','dist','maplibre-gl-worker.mjs');const dest=path.join('web','public','maplibre-gl-worker.js');fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(src,dest);console.log('Copied MapLibre worker to', dest);\""
+  }
+}

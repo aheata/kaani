@@ -1,0 +1,16 @@
+[Unit]
+Description=Kaani Next.js web
+After=network.target kaani-api.service
+
+[Service]
+Type=simple
+User=kaani
+Group=kaani
+WorkingDirectory=/var/www/kaani/web
+EnvironmentFile=/var/www/kaani/web/.env.production
+ExecStart=/usr/bin/npm run start -- --hostname 127.0.0.1 --port 3000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
