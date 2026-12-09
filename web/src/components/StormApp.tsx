@@ -384,13 +384,7 @@ export function StormApp() {
         </section>
 
         <div className="mt-14 sm:mt-16">
-          <WindSimulator
-            seedMph={
-              storm?.current?.wind_kmh != null
-                ? Math.round(storm.current.wind_kmh / 1.60934)
-                : 40
-            }
-          />
+          <WindSimulator seedMph={13} />
         </div>
 
         <footer className="mt-16 border-t border-white/8 pt-6 text-sm leading-relaxed text-[color:var(--muted)]">

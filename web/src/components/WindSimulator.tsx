@@ -41,9 +41,9 @@ const BANDS: Band[] = [
     maxMph: 38,
     label: "Deep depression",
     short: "Deep depression",
-    scene: "Heavy rain · water rises",
-    effect: "Hard rain. Floodwater creeps over the sand. Walkers brace. Roofs start to peel.",
-    impacts: ["Avoid low paths", "Do not cycle through water", "Keep children close"],
+    scene: "Heavy rain · roofs peel",
+    effect: "Hard rain. Walkers brace. Cycles tip. Roofs start to peel.",
+    impacts: ["Avoid open paths", "Do not cycle in the gale", "Keep children close"],
   },
   {
     id: "cyclonic",
@@ -51,9 +51,9 @@ const BANDS: Band[] = [
     maxMph: 54,
     label: "Cyclonic storm",
     short: "Cyclonic storm",
-    scene: "Flooding streets",
-    effect: "Torrential rain. Floodwater around houses. People struggle. Debris and bikes blow over.",
-    impacts: ["Do not walk outside", "Stay out of floodwater", "Expect power cuts"],
+    scene: "Roofs lift · debris flies",
+    effect: "Torrential rain. People struggle. Debris and bikes blow over. Roofs peel hard.",
+    impacts: ["Do not walk outside", "Stay indoors", "Expect power cuts"],
   },
   {
     id: "severe",
@@ -61,9 +61,9 @@ const BANDS: Band[] = [
     maxMph: 74,
     label: "Severe cyclonic storm",
     short: "Severe cyclone",
-    scene: "Island flooding",
-    effect: "Deep flood across the island. People down. Boats adrift. Roofs and palms fail.",
-    impacts: ["Do not go outside", "Shelter on upper floors", "Roads may be underwater"],
+    scene: "Roofs gone · palms fail",
+    effect: "People down. Boats adrift. Roofs and palms fail in the gale.",
+    impacts: ["Do not go outside", "Shelter indoors", "Expect structural damage"],
   },
   {
     id: "extreme",
@@ -71,8 +71,8 @@ const BANDS: Band[] = [
     maxMph: 100,
     label: "Extreme / hurricane-force",
     short: "Extreme",
-    scene: "Underwater · stripped",
-    effect: "Severe flooding and hurricane wind. Island looks half submerged and stripped.",
+    scene: "Stripped island",
+    effect: "Hurricane wind. Island looks stripped — roofs, palms, and debris everywhere.",
     impacts: ["Emergency shelter only", "Follow NDMA orders", "Expect widespread damage"],
   },
 ];
@@ -110,7 +110,7 @@ function damageLevel(mph: number) {
   return { score: 5, tone: "danger" as const };
 }
 
-export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
+export function WindSimulator({ seedMph = 13 }: { seedMph?: number }) {
   const [mph, setMph] = useState(() => Math.min(100, Math.max(0, Math.round(seedMph))));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
@@ -182,7 +182,8 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round((width * height) / 3200);
+      const density = width < 480 ? 5200 : 3200;
+      const count = Math.round((width * height) / density);
       particlesRef.current = Array.from({ length: count }, () => spawn(width, height, mphRef.current));
       debrisRef.current = [];
     };
@@ -1010,6 +1011,7 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       const speed = mphRef.current;
       const intensity = Math.min(1, speed / 90);
       const storm = Math.max(0, Math.min(1, (speed - 28) / 50));
+      const narrow = width < 480;
 
       const ground = height * 0.78;
       const water = height * 0.86;
@@ -1051,7 +1053,8 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       // Heavy cloud banks
       if (storm > 0.05) {
         ctx.fillStyle = `rgba(18, 28, 48, ${0.25 + storm * 0.45})`;
-        for (let c = 0; c < 5; c++) {
+        const cloudCount = narrow ? 3 : 5;
+        for (let c = 0; c < cloudCount; c++) {
           const cx = ((c * 0.22 + frame * 0.00035) % 1.2) * width - width * 0.1;
           const cy = 18 + (c % 3) * 16;
           ctx.beginPath();
@@ -1080,7 +1083,7 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       ctx.fillRect(0, water, width, height - water);
 
       // Waves respond to wind: taller, faster, choppier, more lines, foam
-      const waveCount = 2 + Math.floor(intensity * 4);
+      const waveCount = 2 + Math.floor(intensity * (narrow ? 2 : 4));
       const waveAmp = 1.5 + intensity * 10;
       const waveSpeed = 0.03 + intensity * 0.14;
       const waveLen = 0.028 + intensity * 0.05;
@@ -1125,7 +1128,7 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       // Spray lofted from the shore in high wind
       if (intensity > 0.45) {
         ctx.fillStyle = `rgba(220, 240, 255, ${0.08 + intensity * 0.2})`;
-        for (let s = 0; s < Math.floor(intensity * 14); s++) {
+        for (let s = 0; s < Math.floor(intensity * (narrow ? 6 : 14)); s++) {
           const sx = ((s * 73 + scroll * 55) % (width + 40)) - 20;
           const sy = water - 4 - ((s * 19 + frame * (1 + intensity * 2)) % (18 + intensity * 28));
           ctx.beginPath();
@@ -1161,25 +1164,27 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
             : Math.sin(frame * 0.01) * 6;
 
       drawBoat(
-        width * 0.22 + drift * 0.35,
+        width * (narrow ? 0.28 : 0.22) + drift * 0.35,
         water + 10,
-        width < 420 ? 0.7 : 0.85,
+        narrow ? 0.62 : 0.85,
         boatRock,
         boatHeel,
         boatState,
         "#c45c3a",
         Math.sin(frame * 0.06) * (1.5 + intensity * 3),
       );
-      drawBoat(
-        width * 0.55 + drift * 0.55,
-        water + 16,
-        width < 420 ? 0.6 : 0.75,
-        boatRock * 1.15,
-        boatHeel * 0.9,
-        boatState === "float" && speed > 16 ? "rock" : boatState,
-        "#3d7ea6",
-        Math.sin(frame * 0.07 + 1) * (1.5 + intensity * 3),
-      );
+      if (!narrow) {
+        drawBoat(
+          width * 0.55 + drift * 0.55,
+          water + 16,
+          0.75,
+          boatRock * 1.15,
+          boatHeel * 0.9,
+          boatState === "float" && speed > 16 ? "rock" : boatState,
+          "#3d7ea6",
+          Math.sin(frame * 0.07 + 1) * (1.5 + intensity * 3),
+        );
+      }
       if (width > 460) {
         drawBoat(
           width * 0.78 + drift * 0.25,
@@ -1232,29 +1237,42 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       const roofGone = speed < 38 ? 0 : Math.min(1, (speed - 38) / 28);
       const wallCrack = Math.max(0, Math.min(1, (speed - 48) / 35));
 
-      // Palms — left cluster, mid, right
-      const palmBase = Math.min(width * 0.18, 120);
-      drawPalm(palmBase, ground + 2, 1.05, bend * 0.85, fallen * 0.3, stripped * 0.7);
-      drawPalm(palmBase + 52, ground + 4, 0.9, bend * 1.05, fallen * 0.85, stripped);
-      drawPalm(width * 0.72, ground + 2, 1.0, bend * 0.95, fallen * 0.55, stripped * 0.85);
-      drawPalm(width * 0.82, ground + 6, 0.75, bend * 1.15, fallen, stripped);
+      // Palms — fewer on phones so the street stays readable
+      const palmBase = Math.min(width * (narrow ? 0.12 : 0.18), narrow ? 70 : 120);
+      drawPalm(palmBase, ground + 2, narrow ? 0.85 : 1.05, bend * 0.85, fallen * 0.3, stripped * 0.7);
+      if (!narrow) {
+        drawPalm(palmBase + 52, ground + 4, 0.9, bend * 1.05, fallen * 0.85, stripped);
+      }
+      drawPalm(
+        width * (narrow ? 0.88 : 0.72),
+        ground + 2,
+        narrow ? 0.8 : 1.0,
+        bend * 0.95,
+        fallen * 0.55,
+        stripped * 0.85,
+      );
+      if (!narrow) {
+        drawPalm(width * 0.82, ground + 6, 0.75, bend * 1.15, fallen, stripped);
+      }
 
       // Branching trees — limbs snap off before the trunk goes down
       const branchBreak = speed < 24 ? 0 : Math.min(1, (speed - 24) / 40);
       const treeFall = speed < 62 ? 0 : Math.min(1, (speed - 62) / 28);
+      if (!narrow) {
+        drawTree(
+          width * 0.26,
+          ground + 2,
+          0.88,
+          bend * 0.7,
+          branchBreak,
+          treeFall * 0.7,
+          "rgba(62, 140, 78, ALPHA)",
+        );
+      }
       drawTree(
-        width * 0.26,
-        ground + 2,
-        width < 420 ? 0.72 : 0.88,
-        bend * 0.7,
-        branchBreak,
-        treeFall * 0.7,
-        "rgba(62, 140, 78, ALPHA)",
-      );
-      drawTree(
-        width * 0.7,
+        width * (narrow ? 0.78 : 0.7),
         ground + 3,
-        width < 420 ? 0.65 : 0.8,
+        narrow ? 0.55 : 0.8,
         bend * 0.85,
         Math.min(1, branchBreak + 0.08),
         treeFall,
@@ -1274,7 +1292,7 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
 
       // Snapped branches flying downwind once break stage starts
       if (branchBreak > 0.2) {
-        const flyCount = Math.min(10, Math.floor(branchBreak * 12));
+        const flyCount = Math.min(narrow ? 3 : 10, Math.floor(branchBreak * (narrow ? 5 : 12)));
         for (let i = 0; i < flyCount; i++) {
           const fx = ((frame * (1.5 + i * 0.15) + i * 90) % (width + 60)) - 30;
           const fy = ground - 40 - ((i * 37 + frame * 0.8) % (60 + branchBreak * 40));
@@ -1296,10 +1314,10 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
         }
       }
 
-      // Buildings — mix of 1- and 2-storey; taller roofs hold a beat longer
-      const s = width < 420 ? 0.72 : 0.92;
+      // Buildings — two on phones, three on desktop
+      const s = narrow ? 0.68 : 0.92;
       drawHouse(
-        width * 0.34,
+        width * (narrow ? 0.3 : 0.34),
         ground,
         s * 0.95,
         Math.max(0, roofLift - 0.08),
@@ -1308,9 +1326,11 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
         2,
         "mint",
       );
-      drawHouse(width * 0.48, ground + 2, s * 0.85, roofLift * 0.95, roofGone, wallCrack, 1, "cream");
+      if (!narrow) {
+        drawHouse(width * 0.48, ground + 2, s * 0.85, roofLift * 0.95, roofGone, wallCrack, 1, "cream");
+      }
       drawHouse(
-        width * 0.62,
+        width * (narrow ? 0.58 : 0.62),
         ground + 1,
         s,
         Math.max(0, roofLift - 0.15),
@@ -1334,8 +1354,8 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       const wobble = Math.sin(frame * (0.09 + intensity * 0.1)) * (0.015 + intensity * 0.04);
       const walkSpeed =
         personPose === "walk" ? 0.55 - intensity * 0.25 : personPose === "brace" ? 0.18 : 0;
-      const pathLeft = width * 0.22;
-      const pathRight = width * 0.68;
+      const pathLeft = width * (narrow ? 0.18 : 0.22);
+      const pathRight = width * (narrow ? 0.55 : 0.68);
       const pathSpan = Math.max(80, pathRight - pathLeft);
 
       // Walkers struggle left (into the wind); when down they slide right
@@ -1351,31 +1371,33 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       drawPerson(
         walkerBase,
         ground + 1,
-        0.95,
+        narrow ? 0.82 : 0.95,
         personLean + wobble,
         personPose,
         "rgba(232, 247, 255, 0.95)",
         stride,
       );
-      drawPerson(
-        walkerBase + 36,
-        ground + 2,
-        0.82,
-        personLean * 1.1 + wobble,
-        personPose,
-        "rgba(127, 224, 208, 0.92)",
-        stride + 1.2,
-      );
+      if (!narrow) {
+        drawPerson(
+          walkerBase + 36,
+          ground + 2,
+          0.82,
+          personLean * 1.1 + wobble,
+          personPose,
+          "rgba(127, 224, 208, 0.92)",
+          stride + 1.2,
+        );
+      }
 
-      // Umbrella walkers — canopy opens, strains, inverts, then flies off
+      // Umbrella walker — one on phones so the street doesn't fill up
       const umbrellaX =
         personPose === "down"
           ? pathLeft + 55 + ((frame * 1.2) % (pathSpan * 0.75))
-          : pathRight - 50 - ((frame * Math.max(0.12, walkSpeed * 0.85)) % (pathSpan * 0.75));
+          : pathRight - (narrow ? 28 : 50) - ((frame * Math.max(0.12, walkSpeed * 0.85)) % (pathSpan * 0.75));
       drawPerson(
         umbrellaX,
         ground + 1,
-        0.9,
+        narrow ? 0.8 : 0.9,
         personLean * 1.05 + wobble,
         personPose === "down" ? "down" : personPose === "walk" && umbrellaMode !== "open" ? "brace" : personPose,
         "rgba(255, 214, 170, 0.95)",
@@ -1383,7 +1405,7 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
         personPose === "down" ? "gone" : umbrellaMode,
         "#ff8f66",
       );
-      if (width > 400) {
+      if (!narrow && width > 400) {
         drawPerson(
           umbrellaX - 48,
           ground + 2,
@@ -1400,13 +1422,13 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
       // Loose umbrella tumbling downwind after it is ripped away
       if (umbrellaMode === "gone" || speed >= 42) {
         const ux = ((frame * (2.2 + intensity * 2)) % (width + 80)) - 40;
-        const uy = ground - 70 - Math.sin(frame * 0.08) * 18 - intensity * 30;
+        const uy = ground - (narrow ? 90 : 70) - Math.sin(frame * 0.08) * 18 - intensity * 30;
         ctx.save();
         ctx.translate(ux, uy);
         ctx.rotate(frame * 0.08);
         drawUmbrella(0, 0, "invert", "#ff8f66", Math.sin(frame * 0.2));
         ctx.restore();
-        if (width > 400) {
+        if (!narrow && width > 400) {
           const ux2 = ((frame * (1.7 + intensity * 1.5) + 160) % (width + 80)) - 40;
           ctx.save();
           ctx.translate(ux2, uy + 24);
@@ -1433,20 +1455,28 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
           ? pathLeft + 40 + ((frame * 1.8) % (pathSpan * 0.7))
           : pathRight - 30 - ((frame * cycleSpeed) % (pathSpan * 0.65));
 
-      drawCycle(cycleX, ground + 2, 0.92, cycleLean, cycleState, frame * 0.2);
-      if (width > 420) {
-        drawCycle(
-          cycleX - 70,
-          ground + 3,
-          0.78,
-          cycleLean * 1.15,
-          cycleState === "ride" && speed > 16 ? "wobble" : cycleState,
-          frame * 0.22 + 1,
-        );
+      if (!narrow) {
+        drawCycle(cycleX, ground + 2, 0.92, cycleLean, cycleState, frame * 0.2);
+        if (width > 420) {
+          drawCycle(
+            cycleX - 70,
+            ground + 3,
+            0.78,
+            cycleLean * 1.15,
+            cycleState === "ride" && speed > 16 ? "wobble" : cycleState,
+            frame * 0.22 + 1,
+          );
+        }
+      } else if (speed >= 28) {
+        // One bike only on phones, and only once wind is clearly rough
+        drawCycle(cycleX, ground + 2, 0.78, cycleLean, cycleState, frame * 0.2);
       }
 
       // Flying debris at higher winds
-      const wantDebris = speed >= 32 ? Math.min(18, Math.floor((speed - 28) / 4)) : 0;
+      const wantDebris =
+        speed >= 32
+          ? Math.min(narrow ? 6 : 18, Math.floor((speed - 28) / (narrow ? 8 : 4)))
+          : 0;
       while (debrisRef.current.length < wantDebris) {
         debrisRef.current.push(spawnDebris(width, ground, speed));
       }
@@ -1462,80 +1492,30 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
         drawDebrisItem(d);
       }
 
-      // Rain + flood: drizzle → sheets of rain, puddles → island under water
+      // Rain only — no rising flood sheet (keeps the street readable on phones)
       const rain = speed < 14 ? 0 : Math.min(1, (speed - 14) / 55);
-      const flood = speed < 26 ? 0 : Math.min(1, (speed - 26) / 48);
-      const floodTop = ground + 6 - flood * 52;
 
-      if (flood > 0.02) {
-        // Rising flood sheet over sand and lower walls
-        const floodGrad = ctx.createLinearGradient(0, floodTop, 0, height);
-        floodGrad.addColorStop(0, `rgba(40, 110, 140, ${0.35 + flood * 0.35})`);
-        floodGrad.addColorStop(0.45, `rgba(25, 85, 115, ${0.45 + flood * 0.3})`);
-        floodGrad.addColorStop(1, `rgba(12, 50, 75, ${0.55 + flood * 0.25})`);
-        ctx.fillStyle = floodGrad;
-        ctx.beginPath();
-        ctx.moveTo(0, floodTop + Math.sin(frame * 0.05) * (1 + flood * 3));
-        for (let x = 0; x <= width; x += 12) {
-          const y =
-            floodTop +
-            Math.sin(x * 0.03 + frame * 0.06) * (2 + flood * 4) +
-            Math.sin(x * 0.01 + frame * 0.03) * flood * 3;
-          ctx.lineTo(x, y);
-        }
-        ctx.lineTo(width, height);
-        ctx.lineTo(0, height);
-        ctx.closePath();
-        ctx.fill();
-
-        // Flood surface glints
-        ctx.strokeStyle = `rgba(200, 230, 255, ${0.15 + flood * 0.25})`;
-        ctx.lineWidth = 1.2;
-        for (let i = 0; i < 2 + Math.floor(flood * 3); i++) {
-          const wy = floodTop + 8 + i * 10;
-          ctx.beginPath();
-          for (let x = 0; x <= width; x += 14) {
-            const y = wy + Math.sin(x * 0.05 + frame * 0.08 + i) * (2 + flood * 3);
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        }
-
-        // Floating junk on the flood
-        if (flood > 0.35) {
-          for (let i = 0; i < Math.floor(flood * 6); i++) {
-            const fx = ((frame * (0.6 + i * 0.2) + i * 110) % (width + 40)) - 20;
-            const fy = floodTop + 10 + (i % 3) * 8 + Math.sin(frame * 0.05 + i) * 3;
-            ctx.fillStyle = i % 2 === 0 ? "rgba(196, 74, 42, 0.7)" : "rgba(90, 70, 50, 0.65)";
-            ctx.save();
-            ctx.translate(fx, fy);
-            ctx.rotate(Math.sin(frame * 0.04 + i) * 0.3);
-            ctx.fillRect(-6, -2, 12 + (i % 3) * 4, 3);
-            ctx.restore();
-          }
-        }
-      } else if (rain > 0.15) {
-        // Early puddles on the sand before full flood
-        ctx.fillStyle = `rgba(50, 120, 150, ${0.15 + rain * 0.2})`;
-        for (let i = 0; i < 5; i++) {
-          const px = width * (0.2 + i * 0.15);
+      if (rain > 0.15) {
+        ctx.fillStyle = `rgba(50, 120, 150, ${0.12 + rain * 0.12})`;
+        const puddles = narrow ? 2 : 4;
+        for (let i = 0; i < puddles; i++) {
+          const px = width * (0.22 + i * (narrow ? 0.24 : 0.18));
           const py = ground + 4;
           ctx.beginPath();
-          ctx.ellipse(px, py, 18 + i * 4 + rain * 10, 4 + rain * 3, 0, 0, Math.PI * 2);
+          ctx.ellipse(px, py, 14 + i * 3 + rain * 6, 3 + rain * 2, 0, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
       // Rain — light drizzle to torrential sheets
       if (rain > 0.02) {
-        const rainCount = Math.floor(25 + rain * 180);
+        const rainCount = Math.floor((narrow ? 12 : 25) + rain * (narrow ? 70 : 180));
         const slant = 3 + rain * 14;
         const len = 5 + rain * 16;
         ctx.lineWidth = rain > 0.6 ? 1.35 : 1;
         for (let r = 0; r < rainCount; r++) {
           const rx = ((r * 47 + frame * (3 + rain * 12)) % (width + 50)) - 25;
-          const ry = ((r * 91 + frame * (7 + rain * 16)) % (Math.max(floodTop, ground) + 30)) - 15;
+          const ry = ((r * 91 + frame * (7 + rain * 16)) % (ground + 30)) - 15;
           const alpha = 0.1 + rain * 0.35 + (r % 5) * 0.02;
           ctx.strokeStyle = `rgba(190, 220, 245, ${Math.min(0.55, alpha)})`;
           ctx.beginPath();
@@ -1544,16 +1524,15 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
           ctx.stroke();
         }
 
-        // Splash rings where rain hits flood / ground
         if (rain > 0.25) {
           ctx.strokeStyle = `rgba(200, 230, 255, ${0.12 + rain * 0.2})`;
           ctx.lineWidth = 1;
-          const splashY = flood > 0.02 ? floodTop + 4 : ground + 2;
-          for (let i = 0; i < Math.floor(6 + rain * 14); i++) {
+          const splashCount = Math.floor((narrow ? 3 : 6) + rain * (narrow ? 6 : 14));
+          for (let i = 0; i < splashCount; i++) {
             const sx = ((i * 73 + frame * 5) % width);
             const phase = (frame * 0.2 + i) % 1;
             ctx.beginPath();
-            ctx.ellipse(sx, splashY, 3 + phase * 8, 1.2 + phase * 2, 0, 0, Math.PI * 2);
+            ctx.ellipse(sx, ground + 2, 3 + phase * 8, 1.2 + phase * 2, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
         }
@@ -1571,7 +1550,7 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
         ctx.fillStyle = `rgba(210, 230, 255, ${flash * 0.55})`;
         ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = `rgba(255, 255, 255, ${flash * 0.12})`;
-        ctx.fillRect(0, Math.min(ground, floodTop) - 4, width, 10);
+        ctx.fillRect(0, ground - 4, width, 10);
       }
 
       raf = window.requestAnimationFrame(draw);
@@ -1597,13 +1576,12 @@ export function WindSimulator({ seedMph = 40 }: { seedMph?: number }) {
         What wind does to an island
       </h2>
       <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-[color:var(--muted)] sm:text-[15px]">
-        Drag the slider and watch rain build, floods rise, people struggle, boats heel, roofs lift,
-        branches snap, and thunder crack. A cartoon guide to storm force — not a forecast for any
-        one place.
+        Drag the slider and watch rain build, people struggle, boats heel, roofs lift, branches snap,
+        and thunder crack. A cartoon guide to storm force — not a forecast for any one place.
       </p>
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-[#24385f] bg-[#07101f] sm:rounded-3xl">
-        <div className="relative h-[280px] sm:h-[340px]">
+        <div className="relative h-[300px] sm:h-[340px]">
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
           <div className="absolute left-4 top-4 max-w-[15rem] sm:left-6 sm:top-6">
             <p className="text-[10px] uppercase tracking-[0.16em] text-[#8fa4c8]">Wind now</p>

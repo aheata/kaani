@@ -32,6 +32,34 @@ const FRAME: [[number, number], [number, number]] = [
   [81.6, 7.35],
 ];
 
+const COMPACT_MQ = "(max-width: 640px)";
+
+const ATOLL_CODES: Record<string, string> = {
+  "Haa Alifu": "HA",
+  "Haa Dhaalu": "HDH",
+  Shaviyani: "SH",
+  Noonu: "N",
+  Raa: "R",
+  Baa: "B",
+  Lhaviyani: "LH",
+  Kaafu: "K",
+  "Alifu Alifu": "AA",
+  "Alifu Dhaalu": "ADH",
+  Vaavu: "V",
+  Meemu: "M",
+  Faafu: "F",
+  Dhaalu: "DH",
+  Thaa: "TH",
+  Laamu: "L",
+  "Gaafu Alifu": "GA",
+  "Gaafu Dhaalu": "GDH",
+  Gnaviyani: "GN",
+  Seenu: "S",
+  MLE: "MLE",
+  Malé: "MLE",
+  Male: "MLE",
+};
+
 /** Flat chart style matching kaani.live (no muddy basemap tiles). */
 const CHART_STYLE: StyleSpecification = {
   version: 8,
@@ -46,6 +74,12 @@ const CHART_STYLE: StyleSpecification = {
   ],
 };
 
+function isCompactMap(width?: number) {
+  if (typeof width === "number") return width < 640;
+  if (typeof window === "undefined") return false;
+  return window.matchMedia(COMPACT_MQ).matches;
+}
+
 export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
@@ -57,6 +91,7 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
   const selectedIdRef = useRef(selectedId);
   const stormRef = useRef(storm);
   const activeTauHRef = useRef(activeTauH);
+  const compactRef = useRef(false);
 
   const atollPoints = useMemo(() => buildAtollAnchors(points), [points]);
 
@@ -102,17 +137,34 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
     mapRef.current = map;
 
     const lockCamera = () => {
+      const compact = isCompactMap(containerRef.current?.clientWidth);
+      compactRef.current = compact;
       map.setMinZoom(0);
       map.setMaxZoom(22);
-      map.fitBounds(FRAME, { padding: 28, duration: 0, maxZoom: 6.2 });
+      // Mobile: tighter left/bottom, more right padding so the chain isn't crushed by India/Sri Lanka.
+      const padding = compact
+        ? { top: 18, bottom: 36, left: 10, right: 72 }
+        : 28;
+      map.fitBounds(FRAME, { padding, duration: 0, maxZoom: compact ? 6.6 : 6.2 });
       const zoom = map.getZoom();
       map.setMinZoom(zoom);
       map.setMaxZoom(zoom);
     };
 
+    const refreshLabelDensity = () => {
+      const compact = isCompactMap(containerRef.current?.clientWidth);
+      compactRef.current = compact;
+      applyLabelDensity(map, compact);
+      syncAtolls(map, atollPointsRef.current, compact);
+      syncCities(map, pointsRef.current, compact);
+      syncSelectedIsland(map, pointsRef.current, selectedIdRef.current, compact);
+      syncStormOverlays(map, stormRef.current, activeTauHRef.current, cycloneMarkerRef, compact);
+    };
+
     const resizeObserver = new ResizeObserver(() => {
       map.resize();
       lockCamera();
+      if (map.isStyleLoaded()) refreshLabelDensity();
     });
     resizeObserver.observe(containerRef.current);
 
@@ -219,6 +271,7 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
           "text-font": ["Open Sans Semibold", "Arial Unicode MS Regular"],
           "text-anchor": "right",
           "text-offset": [-0.9, 0],
+          "text-padding": 2,
           "text-allow-overlap": false,
           "text-optional": true,
           "symbol-sort-key": ["get", "sort"],
@@ -252,8 +305,10 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
           "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
           "text-anchor": "left",
           "text-offset": [0.9, 0],
-          "text-allow-overlap": true,
-          "text-ignore-placement": true,
+          "text-padding": 4,
+          "text-allow-overlap": false,
+          "text-optional": true,
+          "text-ignore-placement": false,
         },
         paint: {
           "text-color": "#e8f7ff",
@@ -315,8 +370,10 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
             ["literal", [0, 1.25]],
           ],
           "text-anchor": ["get", "label_anchor"],
-          "text-allow-overlap": true,
-          "text-ignore-placement": true,
+          "text-padding": 3,
+          "text-allow-overlap": false,
+          "text-optional": true,
+          "text-ignore-placement": false,
         },
         paint: {
           "text-color": "#ffd0b5",
@@ -356,6 +413,9 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
           "text-font": ["Open Sans Semibold", "Arial Unicode MS Regular"],
           "text-offset": [0, -1.5],
           "text-anchor": "bottom",
+          "text-padding": 4,
+          "text-allow-overlap": false,
+          "text-optional": true,
         },
         paint: {
           "text-color": "#b8fff4",
@@ -394,10 +454,18 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
         .addTo(map);
 
       // Seed overlays after sources exist (blank style can finish before React effects).
-      syncAtolls(map, atollPointsRef.current);
-      syncCities(map, pointsRef.current);
-      syncSelectedIsland(map, pointsRef.current, selectedIdRef.current);
-      syncStormOverlays(map, stormRef.current, activeTauHRef.current, cycloneMarkerRef);
+      compactRef.current = isCompactMap(containerRef.current?.clientWidth);
+      applyLabelDensity(map, compactRef.current);
+      syncAtolls(map, atollPointsRef.current, compactRef.current);
+      syncCities(map, pointsRef.current, compactRef.current);
+      syncSelectedIsland(map, pointsRef.current, selectedIdRef.current, compactRef.current);
+      syncStormOverlays(
+        map,
+        stormRef.current,
+        activeTauHRef.current,
+        cycloneMarkerRef,
+        compactRef.current,
+      );
     });
 
     return () => {
@@ -415,8 +483,9 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
     const map = mapRef.current;
     if (!map) return;
     const run = () => {
-      syncAtolls(map, atollPoints);
-      syncCities(map, points);
+      const compact = compactRef.current || isCompactMap(containerRef.current?.clientWidth);
+      syncAtolls(map, atollPoints, compact);
+      syncCities(map, points, compact);
     };
     if (map.getSource("atolls") && map.getSource("cities")) run();
     else map.once("load", run);
@@ -425,7 +494,13 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const run = () => syncSelectedIsland(map, points, selectedId);
+    const run = () =>
+      syncSelectedIsland(
+        map,
+        points,
+        selectedId,
+        compactRef.current || isCompactMap(containerRef.current?.clientWidth),
+      );
     if (map.getSource("selected-island")) run();
     else map.once("load", run);
   }, [points, selectedId]);
@@ -434,7 +509,13 @@ export function IslandMap({ points, selectedId, storm, activeTauH = 0, onSelect 
     const map = mapRef.current;
     if (!map || !storm) return;
     const run = () =>
-      syncStormOverlays(map, storm, activeTauH, cycloneMarkerRef);
+      syncStormOverlays(
+        map,
+        storm,
+        activeTauH,
+        cycloneMarkerRef,
+        compactRef.current || isCompactMap(containerRef.current?.clientWidth),
+      );
     if (map.getSource("storm-cone")) run();
     else map.once("load", run);
   }, [storm, activeTauH]);
@@ -622,36 +703,55 @@ function buildLandLabels(): GeoJSON.FeatureCollection {
   };
 }
 
-function formatAtollLabel(atoll: string) {
-  if (atoll === "MLE" || /^mal[eé]$/i.test(atoll)) return "Malé";
+function formatAtollLabel(atoll: string, compact = false) {
+  if (atoll === "MLE" || /^mal[eé]$/i.test(atoll)) return compact ? "MLE" : "Malé";
+  if (compact) {
+    return ATOLL_CODES[atoll] || atoll.slice(0, 3).toUpperCase();
+  }
   return atoll;
 }
 
-function syncAtolls(map: MapLibreMapType, atollPoints: ReturnType<typeof buildAtollAnchors>) {
-  const source = map.getSource("atolls") as GeoJSONSource | undefined;
-  if (!source) return;
-  source.setData({
-    type: "FeatureCollection",
-    features: atollPoints.map((point) => ({
-      type: "Feature",
-      properties: {
-        atoll: point.atoll,
-        label: formatAtollLabel(point.atoll),
-        representative_id: point.representativeId,
-        sort: -point.lat,
-      },
-      geometry: { type: "Point", coordinates: [point.lon, point.lat] },
-    })),
-  });
+function applyLabelDensity(map: MapLibreMapType, compact: boolean) {
+  if (!map.getLayer("atolls-labels")) return;
+
+  map.setLayoutProperty("atolls-labels", "text-size", compact ? 9 : 10);
+  map.setLayoutProperty("atolls-labels", "text-padding", compact ? 5 : 2);
+  map.setLayoutProperty(
+    "atolls-labels",
+    "text-offset",
+    compact ? [-0.55, 0] : [-0.9, 0],
+  );
+
+  map.setLayoutProperty("cities-labels", "text-size", compact ? 10 : 11);
+  map.setLayoutProperty("cities-labels", "text-padding", compact ? 6 : 4);
+  map.setPaintProperty("cities-dots", "circle-radius", compact ? 2.8 : 3.5);
+  map.setPaintProperty("cities-dots", "circle-opacity", compact ? 0.85 : 0.95);
+
+  // Long selected-island names crush Malé on phones — marker only on compact.
+  map.setLayoutProperty("selected-island-label", "visibility", compact ? "none" : "visible");
+
+  map.setLayoutProperty("storm-track-labels", "text-size", compact ? 10 : 11);
+  map.setLayoutProperty("storm-track-labels", "text-padding", compact ? 6 : 3);
+  map.setLayoutProperty("chart-land-labels", "text-size", compact ? 10 : 12);
+  map.setLayoutProperty(
+    "chart-land-labels",
+    "visibility",
+    compact ? "none" : "visible",
+  );
 }
 
-const CITY_PRIORITY: Array<{ match: RegExp; label: string; preferAtoll?: RegExp }> = [
+const CITY_PRIORITY: Array<{
+  match: RegExp;
+  label: string;
+  preferAtoll?: RegExp;
+  compact?: boolean;
+}> = [
   { match: /^mal[eé]$/i, label: "Malé", preferAtoll: /^mle$/i },
   { match: /^hulhumal[eé]$/i, label: "Hulhumalé" },
-  { match: /^kulhudhuffushi$/i, label: "Kulhudhuffushi" },
-  { match: /^fuvahmulah$/i, label: "Fuvahmulah" },
-  { match: /^hithadhoo$/i, label: "Hithadhoo", preferAtoll: /^seenu$/i },
-  { match: /^thinadhoo$/i, label: "Thinadhoo", preferAtoll: /^gaafu dhaalu$/i },
+  { match: /^kulhudhuffushi$/i, label: "Kulhudhuffushi", compact: true },
+  { match: /^fuvahmulah$/i, label: "Fuvahmulah", compact: true },
+  { match: /^hithadhoo$/i, label: "Hithadhoo", preferAtoll: /^seenu$/i, compact: true },
+  { match: /^thinadhoo$/i, label: "Thinadhoo", preferAtoll: /^gaafu dhaalu$/i, compact: true },
   { match: /^naifaru$/i, label: "Naifaru" },
   { match: /^eydhafushi$/i, label: "Eydhafushi" },
   { match: /^mahibadhoo$/i, label: "Mahibadhoo" },
@@ -659,9 +759,60 @@ const CITY_PRIORITY: Array<{ match: RegExp; label: string; preferAtoll?: RegExp 
   { match: /^viligili$/i, label: "Viligili" },
 ];
 
-function syncCities(map: MapLibreMapType, points: MapPoint[]) {
+function syncAtolls(
+  map: MapLibreMapType,
+  atollPoints: ReturnType<typeof buildAtollAnchors>,
+  compact = false,
+) {
+  const source = map.getSource("atolls") as GeoJSONSource | undefined;
+  if (!source) return;
+
+  // Mobile: keep dots for every atoll, but label a spaced subset so names don't stack.
+  const labelable = compact ? thinAtollLabels(atollPoints) : atollPoints;
+
+  source.setData({
+    type: "FeatureCollection",
+    features: atollPoints.map((point) => {
+      const showLabel = !compact || labelable.has(point.atoll);
+      const isMale =
+        point.atoll === "MLE" || /^mal[eé]$/i.test(point.atoll);
+      return {
+        type: "Feature",
+        properties: {
+          atoll: point.atoll,
+          // Malé already has a dedicated marker — skip the duplicate code on phones.
+          label: showLabel && !(compact && isMale) ? formatAtollLabel(point.atoll, compact) : "",
+          representative_id: point.representativeId,
+          sort: compact ? Math.abs(point.lat - 3.8) : -point.lat,
+        },
+        geometry: { type: "Point", coordinates: [point.lon, point.lat] },
+      };
+    }),
+  });
+}
+
+/** Pick atolls ~0.55° apart so mobile labels breathe. Always keep ends of the chain. */
+function thinAtollLabels(atollPoints: ReturnType<typeof buildAtollAnchors>) {
+  const sorted = [...atollPoints].sort((a, b) => b.lat - a.lat);
+  const kept = new Set<string>();
+  if (!sorted.length) return kept;
+  kept.add(sorted[0].atoll);
+  kept.add(sorted[sorted.length - 1].atoll);
+  let lastLat = sorted[0].lat;
+  for (let i = 1; i < sorted.length - 1; i += 1) {
+    const point = sorted[i];
+    if (Math.abs(lastLat - point.lat) < 0.55) continue;
+    kept.add(point.atoll);
+    lastLat = point.lat;
+  }
+  return kept;
+}
+
+function syncCities(map: MapLibreMapType, points: MapPoint[], compact = false) {
   const source = map.getSource("cities") as GeoJSONSource | undefined;
   if (!source) return;
+
+  const rules = compact ? CITY_PRIORITY.filter((rule) => rule.compact) : CITY_PRIORITY;
 
   const picked: Array<{
     label: string;
@@ -671,7 +822,7 @@ function syncCities(map: MapLibreMapType, points: MapPoint[]) {
     score: number;
   }> = [];
 
-  for (const rule of CITY_PRIORITY) {
+  for (const rule of rules) {
     let best: MapPoint | null = null;
     let bestScore = -1;
     for (const point of points) {
@@ -713,6 +864,7 @@ function syncSelectedIsland(
   map: MapLibreMapType,
   points: MapPoint[],
   selectedId: number | null,
+  compact = false,
 ) {
   const source = map.getSource("selected-island") as GeoJSONSource | undefined;
   if (!source) return;
@@ -723,7 +875,10 @@ function syncSelectedIsland(
       ? [
           {
             type: "Feature",
-            properties: { name: selected.name, id: selected.id },
+            properties: {
+              name: compact ? "" : selected.name,
+              id: selected.id,
+            },
             geometry: { type: "Point", coordinates: [selected.lon, selected.lat] },
           },
         ]
@@ -736,6 +891,7 @@ function syncStormOverlays(
   storm: ActiveStorm | null,
   activeTauH: number | null | undefined,
   cycloneMarkerRef: { current: Marker | null },
+  compact = false,
 ) {
   if (!storm) return;
   const cone = map.getSource("storm-cone") as GeoJSONSource | undefined;
@@ -769,9 +925,13 @@ function syncStormOverlays(
     },
   });
 
-  const dayPoints = storm.track.filter(
-    (p, i) => i === 0 || p.tau_h % 24 === 0 || p.tau_h === storm.track[storm.track.length - 1]?.tau_h,
-  );
+  const lastTau = storm.track[storm.track.length - 1]?.tau_h;
+  const dayPoints = storm.track.filter((p, i) => {
+    if (i === 0 || p.tau_h === lastTau) return true;
+    // Mobile: label every 48h so dates don't stack on the dashed track.
+    if (compact) return p.tau_h % 48 === 0;
+    return p.tau_h % 24 === 0;
+  });
 
   pts.setData({
     type: "FeatureCollection",
