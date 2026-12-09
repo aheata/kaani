@@ -768,12 +768,12 @@ function syncAtolls(
   if (!source) return;
 
   // Mobile: keep dots for every atoll, but label a spaced subset so names don't stack.
-  const labelable = compact ? thinAtollLabels(atollPoints) : atollPoints;
+  const labelable = compact ? thinAtollLabels(atollPoints) : null;
 
   source.setData({
     type: "FeatureCollection",
     features: atollPoints.map((point) => {
-      const showLabel = !compact || labelable.has(point.atoll);
+      const showLabel = !compact || (labelable?.has(point.atoll) ?? false);
       const isMale =
         point.atoll === "MLE" || /^mal[eé]$/i.test(point.atoll);
       return {
