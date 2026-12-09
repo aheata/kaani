@@ -30,13 +30,25 @@ function toneForLevel(level: string): AlertTone {
       panel: "border-amber-400/25 bg-amber-500/[0.08]",
     };
   }
+  // Alert White: never use orange/red chips — that reads as a higher alert level.
   return {
     bar: "bg-[#e8eef8]",
     badge: "bg-white/15 text-[#f5f7fb] ring-white/25",
-    chip: "border-white/10 bg-white/[0.04] text-[color:var(--muted)]",
-    chipFocus: "border-[color:var(--accent)]/40 bg-[color:var(--accent-soft)] text-[color:var(--accent)]",
+    chip: "border-white/15 bg-white/[0.05] text-[color:var(--muted)]",
+    chipFocus: "border-sky-300/45 bg-sky-400/15 text-sky-100",
     panel: "border-white/12 bg-white/[0.04]",
   };
+}
+
+function alertColorCaption(level: string) {
+  const key = level.toLowerCase();
+  if (key.includes("red")) {
+    return "Red chips = Alert Red. Brighter chips = closer to the forecast path.";
+  }
+  if (key.includes("yellow") || key.includes("orange")) {
+    return "Amber chips = this alert level. Brighter chips = closer to the forecast path.";
+  }
+  return "White alert for all listed atolls. Sky-blue chips = closer to the forecast path — not a red alert.";
 }
 
 function formatMvtShort(iso: string) {
@@ -95,11 +107,15 @@ export function AlertBanner({
             <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--muted)]">
               Atolls under alert
             </p>
-            <ul className="mt-1.5 flex flex-wrap gap-1">
+            <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Atoll alert codes">
               {atolls.map((atoll) => (
                 <li key={atoll.code}>
                   <span
-                    title={atoll.name}
+                    title={
+                      atoll.focus
+                        ? `${atoll.name} — closer to forecast path (same alert level)`
+                        : atoll.name
+                    }
                     className={`inline-flex min-w-[2.2rem] items-center justify-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ${
                       atoll.focus ? tone.chipFocus : tone.chip
                     }`}
@@ -109,6 +125,25 @@ export function AlertBanner({
                 </li>
               ))}
             </ul>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[color:var(--muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`inline-block h-2.5 w-2.5 rounded-sm border ${tone.chip}`}
+                  aria-hidden
+                />
+                Under alert
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`inline-block h-2.5 w-2.5 rounded-sm border ${tone.chipFocus}`}
+                  aria-hidden
+                />
+                Path focus
+              </span>
+            </div>
+            <p className="mt-1 text-[10px] leading-snug text-[color:var(--muted)]">
+              {alertColorCaption(warning.level)}
+            </p>
           </div>
         ) : null}
       </div>
