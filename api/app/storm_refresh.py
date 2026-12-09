@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .config import settings
 from .jtwc import fetch_jtwc_warning, parse_jtwc_warning, storm_key_from_jtwc_id
 from .storms import STORMS_DIR, clear_storm_cache
 
@@ -51,9 +50,17 @@ def _merge_jtwc(base: dict[str, Any], parsed: dict[str, Any], source_url: str) -
     current = dict(base.get("current") or {})
     new_current = parsed["current"]
 
-    # Keep MMS advisory distance when present; expose JTWC geometry distance separately.
-    advisory_distance = current.get("distance_from_male_km")
-    old_fix = list(base.get("track") or [])
+    # Preserve original MMS bulletin distance separately; never freeze live JTWC distance.
+    advisory_distance = current.get("distance_from_male_mms_km")
+    if advisory_distance is None:
+        legacy = current.get("distance_from_male_km")
+        jtwc_dist = new_current.get("distance_from_male_km")
+        if legacy is not None and jtwc_dist is not None and abs(float(legacy) - float(jtwc_dist)) > 25:
+            advisory_distance = legacy
+        elif legacy is not None and jtwc_dist is None:
+            advisory_distance = legacy
+
+    old_track = list(base.get("track") or [])
     new_track = parsed["track"]
 
     if (
@@ -61,8 +68,9 @@ def _merge_jtwc(base: dict[str, Any], parsed: dict[str, Any], source_url: str) -
         or current.get("lat") != new_current.get("lat")
         or current.get("lon") != new_current.get("lon")
         or current.get("wind_kt") != new_current.get("wind_kt")
-        or [ (p.get("tau_h"), p.get("lat"), p.get("lon"), p.get("wind_kt")) for p in old_fix ]
-        != [ (p.get("tau_h"), p.get("lat"), p.get("lon"), p.get("wind_kt")) for p in new_track ]
+        or base.get("jtwc_warning_nr") != parsed.get("warning_nr")
+        or [(p.get("tau_h"), p.get("lat"), p.get("lon"), p.get("wind_kt")) for p in old_track]
+        != [(p.get("tau_h"), p.get("lat"), p.get("lon"), p.get("wind_kt")) for p in new_track]
     ):
         changed = True
 
@@ -88,10 +96,9 @@ def _merge_jtwc(base: dict[str, Any], parsed: dict[str, Any], source_url: str) -
     merged_current = {
         **current,
         **new_current,
-        # Prefer keeping Met Office / advisory distance for public display.
-        "distance_from_male_km": advisory_distance
-        if advisory_distance is not None
-        else new_current.get("distance_from_male_km"),
+        # Always take live JTWC distance so the UI keeps moving with the storm.
+        "distance_from_male_km": new_current.get("distance_from_male_km"),
+        "distance_from_male_mms_km": advisory_distance,
     }
 
     sources = list(base.get("sources") or [])
@@ -116,20 +123,30 @@ def _merge_jtwc(base: dict[str, Any], parsed: dict[str, Any], source_url: str) -
     elif new_current.get("wind_kt", 0) >= 34:
         intensity_note = "Tracked as Cyclonic Storm intensity on the JTWC scale"
 
+    warning_nr = parsed.get("warning_nr")
+    disclaimer = (
+        f"Track points are from JTWC TC 06B Warning {warning_nr:03d}. "
+        "Naming and Alert White text are from Maldives Meteorological Service. "
+        "This platform does not replace official warnings."
+        if isinstance(warning_nr, int)
+        else base.get("disclaimer")
+    )
+
     updated = {
         **base,
         "category": parsed.get("category") or base.get("category"),
         "intensity_note": intensity_note,
         "jtwc_id": parsed.get("jtwc_id") or base.get("jtwc_id"),
-        "jtwc_warning_nr": parsed.get("warning_nr"),
+        "jtwc_warning_nr": warning_nr,
         "current": merged_current,
         "previous_positions": previous,
         "track": new_track,
         "sources": sources,
+        "disclaimer": disclaimer,
         "fetched_at": parsed.get("fetched_at") or datetime.now(timezone.utc).isoformat(),
         "auto_refresh": {
             "jtwc_url": source_url,
-            "warning_nr": parsed.get("warning_nr"),
+            "warning_nr": warning_nr,
             "refreshed_at": datetime.now(timezone.utc).isoformat(),
             "distance_jtwc_km": new_current.get("distance_from_male_km"),
         },
@@ -157,13 +174,31 @@ async def refresh_active_storm(*, force: bool = False) -> dict[str, Any]:
         updated, changed = _merge_jtwc(base, parsed, source_url)
         if not changed:
             # Heartbeat so clients know the poller is alive even when JTWC is unchanged.
+            # Still refresh live distance from the latest JTWC parse.
+            current = dict(base.get("current") or {})
+            current["distance_from_male_km"] = parsed["current"].get("distance_from_male_km")
+            if current.get("distance_from_male_mms_km") is None:
+                legacy = (base.get("current") or {}).get("distance_from_male_km")
+                jtwc_dist = parsed["current"].get("distance_from_male_km")
+                if legacy is not None and jtwc_dist is not None and abs(float(legacy) - float(jtwc_dist)) > 25:
+                    current["distance_from_male_mms_km"] = legacy
+            warning_nr = parsed.get("warning_nr")
+            disclaimer = (
+                f"Track points are from JTWC TC 06B Warning {warning_nr:03d}. "
+                "Naming and Alert White text are from Maldives Meteorological Service. "
+                "This platform does not replace official warnings."
+                if isinstance(warning_nr, int)
+                else base.get("disclaimer")
+            )
             updated = {
                 **base,
+                "current": current,
+                "disclaimer": disclaimer,
                 "fetched_at": datetime.now(timezone.utc).isoformat(),
-                "jtwc_warning_nr": parsed.get("warning_nr"),
+                "jtwc_warning_nr": warning_nr,
                 "auto_refresh": {
                     "jtwc_url": source_url,
-                    "warning_nr": parsed.get("warning_nr"),
+                    "warning_nr": warning_nr,
                     "refreshed_at": datetime.now(timezone.utc).isoformat(),
                     "distance_jtwc_km": parsed["current"].get("distance_from_male_km"),
                     "unchanged": True,

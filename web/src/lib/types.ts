@@ -146,6 +146,7 @@ export type ActiveStorm = {
     distance_now_km: number;
     distance_source?: string;
     distance_jtwc_km?: number;
+    distance_mms_km?: number | null;
     closest_approach: {
       distance_km: number | null;
       tau_h?: number;

@@ -375,8 +375,11 @@ export function StormApp() {
             </p>
           ) : null}
           <p className="mt-2 text-xs leading-relaxed text-[color:var(--muted)]">
-            Track points from JTWC 06B Warning 002. This is not the Met Office chart — official
-            warnings stay authoritative.
+            Track points from JTWC 06B
+            {storm?.jtwc_warning_nr != null
+              ? ` Warning ${String(storm.jtwc_warning_nr).padStart(3, "0")}`
+              : ""}
+            . This is not the Met Office chart — official warnings stay authoritative.
           </p>
         </section>
 

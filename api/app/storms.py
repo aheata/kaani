@@ -112,10 +112,15 @@ def get_active_storm() -> dict[str, Any]:
     uncertainty = storm["uncertainty"]
     cone = cone_polygon(storm["track"], uncertainty["base_nm"], uncertainty["growth_nm_per_day"])
     male_computed = round(haversine_km(current["lat"], current["lon"], MALE["lat"], MALE["lon"]), 1)
-    # Prefer MMS/advisory distance when present — matches public Met Office wording (~780 km).
-    # JTWC analysis fixes can sit ~40–50 km closer than the national bulletin position.
-    advisory_male = current.get("distance_from_male_km")
-    male_now = float(advisory_male) if advisory_male is not None else male_computed
+    # Live JTWC geometry is the auto-updating distance. Keep any MMS advisory figure
+    # as a separate field so the UI does not stay stuck on a stale bulletin number.
+    advisory_male = current.get("distance_from_male_mms_km")
+    if advisory_male is None:
+        # Legacy files stored MMS under distance_from_male_km before JTWC refresh.
+        stored = current.get("distance_from_male_km")
+        if stored is not None and abs(float(stored) - male_computed) > 25:
+            advisory_male = stored
+    male_now = male_computed
     closest_to_male = min_distance_to_track_km(MALE["lat"], MALE["lon"], storm["track"])
     hit_at = _estimate_hit_at(storm["track"], closest_to_male)
     crossing = storm.get("crossing_window") or {}
@@ -181,8 +186,9 @@ def get_active_storm() -> dict[str, Any]:
         },
         "male_context": {
             "distance_now_km": male_now,
-            "distance_source": "mms_advisory" if advisory_male is not None else "jtwc_fix",
+            "distance_source": "jtwc_fix",
             "distance_jtwc_km": male_computed,
+            "distance_mms_km": None if advisory_male is None else float(advisory_male),
             "closest_approach": {
                 **closest_to_male,
                 "hit_at": hit_at,
